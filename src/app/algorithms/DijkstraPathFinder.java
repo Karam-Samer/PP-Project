@@ -1,93 +1,120 @@
 package app.algorithms;
 
+import app.model.Cell;
+import app.model.Grid;
+import app.model.Path;
+import app.model.PathRequest;
+
 import java.util.*;
-import app.gui.Cell;
-import app.gui.Grid;
-import app.gui.Path;
 
-// public class DijkstraPathFinder implements PathFinder {
+public class DijkstraPathFinder implements IPathFinder{
 
-//     private static class NodeCost {
-//         final Cell cell;
-//         final double totalCost;
+    private static class NodeCost{
+        final Cell cell;
+        final double totalCost;
 
-//         NodeCost(Cell cell, double totalCost) {
-//             this.cell = cell;
-//             this.totalCost = totalCost;
-//         }
-//     }
+        NodeCost(Cell cell, double totalCost){
+            this.cell = cell;
+            this.totalCost = totalCost;
+        }
+    }
 
-//     @Override
-//     public Path findPath(PathRequest request) {
-//         Grid grid = request.getGrid();
-//         Cell start = request.getStart();
-//         Cell goal = request.getGoal();
+    @Override
+    public Path findPath(PathRequest request){
 
-//         if (grid == null || start == null || goal == null || !grid.isWalkable(start) || !grid.isWalkable(goal)) {
-//             return new Path(Collections.emptyList());
-//         }
+        if (request == null){
+            return new Path();
+        }
 
-//         if (start.equals(goal)) {
-//             return new Path(List.of(start));
-//         }
+        Grid grid = request.getGrid();
+        Cell reqStart = request.getStart();
+        Cell reqGoal = request.getGoal();
 
-//         Map<Cell, Double> minCost = new HashMap<>();
-//         Map<Cell, Cell> parentMap = new HashMap<>();
-//         Set<Cell> visited = new HashSet<>();
+        if (grid == null || reqStart == null || reqGoal == null){
+            return new Path();
+        }
 
-//         PriorityQueue<NodeCost> pq = new PriorityQueue<>(
-//                 Comparator.comparingDouble(nc -> nc.totalCost));
+        Cell start = grid.getCell(reqStart.getRow(), reqStart.getCol());
+        Cell goal = grid.getCell(reqGoal.getRow(), reqGoal.getCol());
 
-//         minCost.put(start, 0.0);
-//         pq.add(new NodeCost(start, 0.0));
+        if (
+            start == null
+            || goal == null
+            || !grid.isWalkable(start)
+            || !grid.isWalkable(goal)
+        ){
+            return new Path();
+        }
 
-//         while (!pq.isEmpty()) {
-//             NodeCost currentEntry = pq.poll();
-//             Cell current = currentEntry.cell;
+        if (start.equals(goal)){
+            return new Path(List.of(start));
+        }
 
-//             if (visited.contains(current)) {
-//                 continue;
-//             }
-//             visited.add(current);
+        Map<Cell, Double> minCost = new HashMap<>();
+        Map<Cell, Cell> parentMap = new HashMap<>();
+        Set<Cell> visited = new HashSet<>();
 
-//             if (current.equals(goal)) {
-//                 return buildPath(parentMap, start, goal);
-//             }
+        PriorityQueue<NodeCost> pq = new PriorityQueue<>(
+            Comparator.comparingDouble(nc -> nc.totalCost)
+        );
 
-//             double currentCost = minCost.get(current);
+        minCost.put(start, 0.0);
+        pq.add(new NodeCost(start, 0.0));
 
-//             for (Cell neighbor : grid.getNeighbors(current)) {
-//                 if (!grid.isWalkable(neighbor) || visited.contains(neighbor)) {
-//                     continue;
-//                 }
+        while (!pq.isEmpty()){
+            NodeCost currentEntry = pq.poll();
+            Cell current = currentEntry.cell;
 
-//                 double newCost = currentCost + neighbor.getCost();
-//                 double oldCost = minCost.getOrDefault(neighbor, Double.POSITIVE_INFINITY);
+            if (visited.contains(current)){
+                continue;
+            }
 
-//                 if (newCost < oldCost) {
-//                     minCost.put(neighbor, newCost);
-//                     parentMap.put(neighbor, current);
-//                     pq.add(new NodeCost(neighbor, newCost));
-//                 }
-//             }
-//         }
+            visited.add(current);
 
-//         return new Path(Collections.emptyList());
-//     }
+            if (current.equals(goal)){
+                return buildPath(parentMap, start, goal);
+            }
 
-//     private Path buildPath(Map<Cell, Cell> parentMap, Cell start, Cell goal) {
-//         List<Cell> pathCells = new ArrayList<>();
-//         Cell current = goal;
+            double currentCost = minCost.get(current);
 
-//         while (current != null) {
-//             pathCells.add(current);
-//             if (current.equals(start)) {
-//                 break;
-//             }
-//             current = parentMap.get(current);
-//         }
+            for(Cell neighbor : grid.getNeighbors(current)){
 
-//         Collections.reverse(pathCells);
-//         return new Path(pathCells);
-//     }
-// }
+                if (!grid.isWalkable(neighbor) || visited.contains(neighbor)){
+                    continue;
+                }
+
+                double newCost = currentCost + neighbor.getCost();
+                double oldCost = minCost.getOrDefault(neighbor, Double.POSITIVE_INFINITY);
+
+                if (newCost < oldCost){
+                    minCost.put(neighbor, newCost);
+                    parentMap.put(neighbor, current);
+                    pq.add(new NodeCost(neighbor, newCost));
+                }
+
+            }//for
+
+        }//while
+
+        return new Path();
+    }//findPath()
+
+    private Path buildPath(Map<Cell, Cell> parentMap, Cell start, Cell goal){
+        List<Cell> pathCells = new ArrayList<>();
+        Cell current = goal;
+
+        while (current != null){
+            pathCells.add(current);
+
+            if (current.equals(start)){
+                break;
+            }
+
+            current = parentMap.get(current);
+        }
+
+        Collections.reverse(pathCells);
+        return new Path(pathCells);
+    }//buildPath()
+
+}//class DijkstraPathFinder

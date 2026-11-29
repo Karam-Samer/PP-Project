@@ -1,4 +1,4 @@
-SHELL := cmd.exe
+# SHELL := cmd.exe
 PWSH  := pwsh -NoProfile -ExecutionPolicy Bypass -File
 
 .PHONY: build clear test run prompt

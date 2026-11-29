@@ -69,7 +69,7 @@ public class Cell{
         }
 
         Cell other = (Cell) o;
-        return ((row == other.row) && (col == other.col));
+        return (row == other.row) && (col == other.col);
     }//equals()
 
     @Override

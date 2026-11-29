@@ -107,9 +107,11 @@ public class Grid{
     }//setGoalCell()
 
     public void setGoalCell(Cell goalCell){
+
         if(goalCell != null){
             setGoalCell(goalCell.getRow(), goalCell.getCol());
         }
+
     }
 
     //------------------------------methods------------------------------
