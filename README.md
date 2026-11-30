@@ -14,16 +14,16 @@ pathfinding algorithms on a 2D grid.
 ## Requirements
 
 - Java 17+
-- Maven
+- Make
 
 ## Build
 
-mvn compile
+make build
 
 ## Run
 
-mvn exec:java
+make run {r, s}
 
 ## Test
 
-mvn test
+make test {filename}
