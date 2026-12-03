@@ -28,4 +28,22 @@ public class Path {
         return cells.isEmpty();
     }
 
+    public int getLength(){
+        return cells.size();
+    }
+
+    /**
+     * Computes the cumulative traversal cost along the path (excluding the start cell).
+     */
+    public double getTotalCost(){
+        if (cells.size() <= 1){
+            return 0.0;
+        }
+        double total = 0.0;
+        for (int i = 1; i < cells.size(); i++){
+            total += cells.get(i).getCost();
+        }
+        return total;
+    }
+
 }//class Path

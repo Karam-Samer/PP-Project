@@ -11,8 +11,8 @@ import app.model.*;
 
 public class GridPanel extends JPanel{
 
-    private final Grid grid;
-    private final int cellSize;
+    private Grid grid;
+    private int cellSize;
     private Path currentPath;
     private boolean showGrid = true;
     private boolean editingEnabled = true;
@@ -28,41 +28,60 @@ public class GridPanel extends JPanel{
         addMouseListener(new MouseAdapter(){
             @Override
             public void mousePressed(MouseEvent e){
-                if(!editingEnabled){
-                    return;
-                }
-
-                int col = e.getX() / cellSize;
-                int row = e.getY() / cellSize;
-                Cell clicked = grid.getCell(row, col);
-
-                if(clicked == null){
-                    return;
-                }
-
-                boolean isLeft = SwingUtilities.isLeftMouseButton(e);
-                boolean isRight = SwingUtilities.isRightMouseButton(e);
-                boolean shiftDown = e.isShiftDown();
-
-                if(shiftDown && isRight){
-                    grid.setStartCell(row, col);
-                }
-                else if(shiftDown && isLeft){
-                    grid.setGoalCell(row, col);
-                }
-                else if(isRight){
-                    cellToEmpty(clicked);
-                }
-                else if(isLeft){
-                    clicked.setCellState(Cell.CellState.BLOCKED);
-                }
-
-                repaint();
-            } // mousePressed()
-
+                handleMousePressed(e);
+            }
         }); // mouseListener()
 
     }//Constructor()
+
+    private void handleMousePressed(MouseEvent e){
+
+        if(!editingEnabled){
+            return;
+        }
+
+        int col = e.getX() / cellSize;
+        int row = e.getY() / cellSize;
+        Cell clicked = grid.getCell(row, col);
+
+        if(clicked == null){
+            return;
+        }
+
+        boolean isLeft = SwingUtilities.isLeftMouseButton(e);
+        boolean isRight = SwingUtilities.isRightMouseButton(e);
+        boolean shiftDown = e.isShiftDown();
+        boolean ctrlDown = e.isControlDown();
+
+        if(ctrlDown && isLeft){
+            promptAndSetWeight(clicked);
+        }
+        else if(shiftDown && isRight){
+            grid.setStartCell(row, col);
+        }
+        else if(shiftDown && isLeft){
+            grid.setGoalCell(row, col);
+        }
+        else if(isRight){
+            cellToEmpty(clicked);
+        }
+        else if(isLeft){
+
+            boolean wasEndpoint = (
+                clicked.equals(grid.getStartCell())
+                || clicked.equals(grid.getGoalCell())
+            );
+
+            clicked.setCellState(Cell.CellState.BLOCKED);
+
+            if(wasEndpoint){
+                grid.refreshStartGoal();
+            }
+
+        }
+
+        repaint();
+    }//handleMousePressed()
 
     //--------------------------------------getters and setters--------------------------------------
 
@@ -93,13 +112,81 @@ public class GridPanel extends JPanel{
         return grid; 
     }
 
+    public void setGrid(Grid newGrid){
+        if(newGrid == null){
+            return;
+        }
+        this.grid = newGrid;
+        this.currentPath = null;
+        int maxDim = Math.max(newGrid.getRows(), newGrid.getCols());
+        this.cellSize = Math.max(14, Math.min(48, 520 / Math.max(1, maxDim)));
+        Dimension size = new Dimension(newGrid.getCols() * cellSize, newGrid.getRows() * cellSize);
+        setPreferredSize(size);
+        setMinimumSize(size);
+        revalidate();
+        repaint();
+    }
+
     public void setEditingEnabled(boolean enabled){
         this.editingEnabled = enabled;
+    }
+
+    public boolean isEditingEnabled(){
+        return editingEnabled;
     }
 
     //--------------------------------------methods--------------------------------------
 
     //helper method
+    private void promptAndSetWeight(Cell cell){
+        if(cell == null){
+            return;
+        }
+        if(cell.isBlocked()){
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Cannot set weight on a blocked cell. Right-click to make it empty first.",
+                    "Blocked Cell",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+        if(cell.equals(grid.getStartCell()) || cell.equals(grid.getGoalCell())){
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Ctrl+Click an empty cell to set its weight.",
+                    "Empty Cell Required",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+            return;
+        }
+
+        String currentVal = (cell.getCost() == Math.rint(cell.getCost()))
+                ? String.valueOf((long) cell.getCost())
+                : String.valueOf(cell.getCost());
+
+        String input = JOptionPane.showInputDialog(
+                this,
+                "Enter weight (>= 0) for cell " + cell + ":",
+                currentVal
+        );
+        if(input == null){
+            return;
+        }
+
+        try{
+            double weight = Double.parseDouble(input.trim());
+            cell.setWeight(weight);
+        } catch(IllegalArgumentException ex){
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Please enter a valid non-negative number.",
+                    "Invalid Weight",
+                    JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }//promptAndSetWeight()
+
     private void cellToEmpty(Cell cell){
 
         if(cell == null){
@@ -116,6 +203,7 @@ public class GridPanel extends JPanel{
         }
         else{
             cell.setCellState(Cell.CellState.EMPTY);
+            cell.setWeight(1.0);
         }
 
     }//cellToEmpty()
@@ -125,6 +213,7 @@ public class GridPanel extends JPanel{
         super.paintComponent(g);
 
         Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 
         Cell start = grid.getStartCell();
         Cell goal = grid.getGoalCell();
@@ -135,6 +224,9 @@ public class GridPanel extends JPanel{
             pathCells.addAll(currentPath.getCells());
         }
 
+        Font labelFont = new Font("Segoe UI", Font.BOLD, Math.max(9, cellSize / 3));
+        g2.setFont(labelFont);
+
         for(int r = 0; r < grid.getRows(); r++){
 
             for(int c = 0; c < grid.getCols(); c++){
@@ -144,7 +236,6 @@ public class GridPanel extends JPanel{
                 int x = c * cellSize;
                 int y = r * cellSize;
 
-                // Determine cell color
                 if(cell.equals(start)){
                     g2.setColor(new Color(231, 76, 60)); // Start : Red
                 }
@@ -157,6 +248,10 @@ public class GridPanel extends JPanel{
                 else if(pathCells.contains(cell)){
                     g2.setColor(new Color(52, 152, 219)); // Path : sky blue
                 }
+                else if(cell.getCost() > 1.0){
+                    int shade = Math.min(180, (int) (cell.getCost() * 16));
+                    g2.setColor(new Color(255, Math.max(120, 245 - shade), Math.max(60, 205 - shade))); // weight : reddish(weight)
+                }
                 else{
                     g2.setColor(Color.WHITE); // Empty : White
                 }
@@ -167,6 +262,37 @@ public class GridPanel extends JPanel{
                     g2.setColor(Color.LIGHT_GRAY);
                     g2.drawRect(x, y, cellSize, cellSize);
                 }
+
+                if(cellSize >= 20){
+                    String label = null;
+                    Color textColor = new Color(55, 65, 81);
+                    if(cell.equals(start)){
+                        label = "S";
+                        textColor = Color.WHITE;
+                    }
+                    else if(cell.equals(goal)){
+                        label = "G";
+                        textColor = Color.WHITE;
+                    }
+                    else if(grid.isWalkable(cell) && cell.getCost() != 1.0){
+                        double cost = cell.getCost();
+                        label = (cost == Math.rint(cost))
+                            ? String.valueOf((long) cost)
+                            : String.format("%.1f", cost);
+                        if(pathCells.contains(cell)){
+                            textColor = Color.WHITE;
+                        }
+                    }
+
+                    if(label != null){
+                        FontMetrics fm = g2.getFontMetrics();
+                        int tx = x + (cellSize - fm.stringWidth(label)) / 2;
+                        int ty = y + (cellSize + fm.getAscent() - fm.getDescent()) / 2;
+                        g2.setColor(textColor);
+                        g2.drawString(label, tx, ty);
+                    }
+
+                }//if
 
             }//for
 

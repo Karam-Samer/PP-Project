@@ -3,6 +3,7 @@ package app.model;
 import java.util.Objects;
 
 public class Cell{
+
     public enum CellState{
         EMPTY,
         BLOCKED,
@@ -22,6 +23,22 @@ public class Cell{
         this.col = col;
     }
 
+    public Cell(int row, int col, double cost){
+        this(row, col, CellState.EMPTY, cost);
+    }
+
+    public Cell(int row, int col, CellState state){
+        this(row, col, state, 1.0);
+    }
+
+    public Cell(int row, int col, CellState state, double cost){
+        validateWeight(cost);
+        this.row = row;
+        this.col = col;
+        this.state = (state == null) ? CellState.EMPTY : state;
+        this.cost = cost;
+    }
+
     //------------------------------setters and getters------------------------------
 
     public int getRow(){
@@ -36,6 +53,10 @@ public class Cell{
         return cost;
     }
 
+    public double getWeight(){
+        return cost;
+    }
+
     public CellState getCellState(){
         return state;
     }
@@ -46,6 +67,17 @@ public class Cell{
 
     public void setCost(double cost){
         this.cost = cost;
+    }
+
+    public void setWeight(double weight){
+        validateWeight(weight);
+        this.cost = weight;
+    }
+
+    private static void validateWeight(double weight){
+        if (Double.isNaN(weight) || Double.isInfinite(weight) || weight < 0.0){
+            throw new IllegalArgumentException("Cell weight must be non-negative and finite, got: " + weight);
+        }
     }
 
     //------------------------------methods------------------------------

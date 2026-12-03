@@ -25,6 +25,16 @@ public class PathRequest{
         this.grid.setGoalCell(goal);
     }
 
+    public PathRequest(Grid grid, int startRow, int startCol, int goalRow, int goalCol){
+        this.grid = grid;
+        this.start = (grid != null) ? grid.getCell(startRow, startCol) : null;
+        this.goal = (grid != null) ? grid.getCell(goalRow, goalCol) : null;
+        if (this.grid != null){
+            this.grid.setStartCell(this.start);
+            this.grid.setGoalCell(this.goal);
+        }
+    }
+
     //---------------------------------getters and setters----------------------------------------
 
     public Grid getGrid(){

@@ -1,5 +1,8 @@
 package app.model;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,6 +28,66 @@ public class Grid{
 
         }
 
+    }//Grid()
+
+    public Grid(int rows, int cols, double defaultWeight){
+        this.rows = rows;
+        this.cols = cols;
+        this.cells = new Cell[rows][cols];
+
+        for(int r = 0; r < rows; r++){
+
+            for(int c = 0; c < cols; c++){
+                cells[r][c] = new Cell(r, c, defaultWeight);
+            }
+
+        }
+
+    }//Grid()
+
+    public Grid(Cell[][] matrix){
+        if(matrix == null || matrix.length == 0 || matrix[0] == null || matrix[0].length == 0){
+            throw new InvalidGridException("Grid matrix must not be null or empty.");
+        }
+
+        this.rows = matrix.length;
+        this.cols = matrix[0].length;
+        this.cells = new Cell[rows][cols];
+
+        Cell foundStart = null;
+        Cell foundGoal = null;
+
+        for(int r = 0; r < rows; r++){
+            if(matrix[r] == null || matrix[r].length != cols){
+                throw new InvalidGridException("Grid matrix must be rectangular (jagged row at index " + r + ").");
+            }
+
+            for(int c = 0; c < cols; c++){
+                Cell src = matrix[r][c];
+                Cell copy = (src == null)
+                        ? new Cell(r, c, Cell.CellState.EMPTY, 1.0)
+                        : new Cell(r, c, src.getCellState(), src.getCost());
+
+                if(copy.getCellState() == Cell.CellState.START){
+                    if(foundStart != null){
+                        throw new InvalidGridException(
+                                "Multiple START cells found at " + foundStart + " and " + copy + ".");
+                    }
+                    foundStart = copy;
+                } else if(copy.getCellState() == Cell.CellState.END){
+                    if(foundGoal != null){
+                        throw new InvalidGridException(
+                                "Multiple GOAL/END cells found at " + foundGoal + " and " + copy + ".");
+                    }
+                    foundGoal = copy;
+                }
+
+                cells[r][c] = copy;
+            }
+        }
+
+        this.startCell = foundStart;
+        this.goalCell = foundGoal;
     }//Grid()
 
     //------------------------------setters and getters------------------------------
@@ -115,6 +178,18 @@ public class Grid{
     }
 
     //------------------------------methods------------------------------
+
+    public static Grid fromFile(String filePath) throws IOException{
+        return GridFileLoader.load(filePath);
+    }
+
+    public static Grid fromFile(File file) throws IOException{
+        return GridFileLoader.load(file);
+    }
+
+    public static Grid fromFile(Path path) throws IOException{
+        return GridFileLoader.load(path);
+    }
 
     public void refreshStartGoal(){
         Cell foundStart = null;
@@ -212,8 +287,103 @@ public class Grid{
 
     }//setCellState()
 
+    public void setCellWeight(int row, int col, double weight){
+        Cell cell = getCell(row, col);
+
+        if(cell != null){
+            cell.setWeight(weight);
+        }
+    }
+
+    public void setCell(int row, int col, Cell.CellState state, double weight){
+        Cell cell = getCell(row, col);
+        if(cell == null) return;
+
+        if(state == Cell.CellState.START){
+            setStartCell(row, col);
+        } 
+        else if(state == Cell.CellState.END){
+            setGoalCell(row, col);
+        } 
+        else{
+
+            if(cell.equals(startCell)){
+                startCell = null;
+            }
+            if(cell.equals(goalCell)){
+                goalCell = null;
+            }
+
+            cell.setCellState(state);
+        }
+
+        cell.setWeight(weight);
+    }
+
+    public void reset(){
+        startCell = null;
+        goalCell = null;
+
+        for(int r = 0; r < rows; r++){
+
+            for(int c = 0; c < cols; c++){
+                cells[r][c].setCellState(Cell.CellState.EMPTY);
+                cells[r][c].setWeight(1.0);
+            }
+
+        }
+
+    }
+
+    public Grid expanded(int extraRows, int extraCols){
+
+        if(extraRows < 0 || extraCols < 0){
+            throw new IllegalArgumentException("Extra rows and columns must be non-negative.");
+        }
+
+        return resized(rows + extraRows, cols + extraCols);
+    }
+
+    public Grid resized(int newRows, int newCols){
+
+        if(newRows < 1 || newCols < 1){
+            throw new IllegalArgumentException("Grid dimensions must be at least 1x1.");
+        }
+
+        Grid resized = new Grid(newRows, newCols);
+        int copyRows = Math.min(rows, newRows);
+        int copyCols = Math.min(cols, newCols);
+
+        for(int r = 0; r < copyRows; r++){
+
+            for(int c = 0; c < copyCols; c++){
+                Cell src = cells[r][c];
+                Cell.CellState state = src.getCellState();
+                double weight = src.getCost();
+
+                if(src.equals(startCell)){
+                    resized.setStartCell(r, c);
+                    resized.getCell(r, c).setWeight(weight);
+                }
+                else if(src.equals(goalCell)){
+                    resized.setGoalCell(r, c);
+                    resized.getCell(r, c).setWeight(weight);
+                }
+                else{
+                    resized.getCell(r, c).setCellState(state);
+                    resized.getCell(r, c).setWeight(weight);
+                }
+
+            }
+
+        }
+
+        return resized;
+    }//resized()
+
     public List<Cell> getNeighbors(Cell cell){
         List<Cell> neighbors = new ArrayList<>();
+        
         if(cell == null){
             return neighbors;
         }
